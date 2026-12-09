@@ -1,0 +1,17 @@
+# Secret environment variables (never upload your API key!)
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+
+# Python virtual environment and cache files
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# OS / Editor clutter
+.DS_Store
+Thumbs.db
