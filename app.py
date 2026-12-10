@@ -13,11 +13,19 @@ load_dotenv()
 MODEL_NAME = "gemini-3.5-flash-lite"
 API_VERSION = "v1"
 
-# Reasonable output token limits per feature to keep responses fast and concise
+# Friendly tutor persona applied to every Gemini response
+TUTOR_SYSTEM_INSTRUCTION = (
+    "You are a warm, encouraging, and friendly college study tutor. "
+    "Explain concepts in a detailed yet easy-to-understand way for beginners, "
+    "use simple everyday analogies to make ideas click, and format your responses "
+    "with helpful emojis, clean Markdown headings, bold key terms, and well-spaced bullet points."
+)
+
+# Output token limits per feature (balanced for detailed tutor responses + fast speed)
 MAX_OUTPUT_TOKENS = {
-    "ask": 350,
-    "summarize": 250,
-    "quiz": 500,
+    "ask": 850,
+    "summarize": 550,
+    "quiz": 850,
 }
 
 
@@ -61,13 +69,16 @@ def get_demo_response(task_type: str, user_input: str) -> str:
 
     if task_type == "ask":
         return (
-            f"### Sample Answer (Demo Mode)\n\n"
-            f"**Your Question:** {cleaned_input}\n\n"
-            f"**Simple Explanation:**\n"
-            f"- Start by breaking **{cleaned_input}** into its core idea and key terms.\n"
-            f"- Focus on *what it is*, *why it matters*, and *one real-world example*.\n"
-            f"- To review for exams, try explaining the concept in 2–3 sentences in your own words.\n\n"
-            f"*Tip: Connect a free Google Gemini API key in your `.env` file to get live AI answers.*"
+            f"### 💡 Sample Answer (Demo Mode)\n\n"
+            f"Great question! Let's break down **{cleaned_input}** together.\n\n"
+            f"### 📖 Simple Explanation\n"
+            f"- Start by splitting **{cleaned_input}** into its core idea and main keywords.\n"
+            f"- Understand *what it is*, *how it works*, and *why it matters* in real life.\n"
+            f"- Practice explaining it in 2–3 sentences in your own words.\n\n"
+            f"### 🌍 Everyday Analogy\n"
+            f"Think of learning **{cleaned_input}** like assembling LEGO bricks — once you see how the basic pieces snap together, the whole picture becomes easy to remember!\n\n"
+            f"### 🎯 Quick Study Tip\n"
+            f"Connect a free Google Gemini API key in your `.env` file to unlock live, customized tutor explanations."
         )
 
     if task_type == "summarize":
@@ -78,29 +89,29 @@ def get_demo_response(task_type: str, user_input: str) -> str:
             if s.strip()
         ]
         key_points = sentences[:4] if sentences else [cleaned_input]
-        bullets = "\n".join(f"- {point}" for point in key_points)
+        bullets = "\n".join(f"- ✨ {point}" for point in key_points)
         return (
-            f"### Notes Summary (Demo Mode)\n\n"
-            f"**Key Takeaways:**\n"
+            f"### 📝 Notes Summary (Demo Mode)\n\n"
+            f"Here are the main highlights from your notes:\n\n"
             f"{bullets}\n\n"
-            f"*Tip: This is a basic offline preview. Turn off Demo Mode with a valid Gemini API key for an AI-generated summary.*"
+            f"> 💡 *Tip: Turn off Demo Mode with a valid Gemini API key for a full AI tutor summary with memory hooks.*"
         )
 
     if task_type == "quiz":
         topic = cleaned_input
         return (
-            f"### 5-Question Quiz on {topic} (Demo Mode)\n\n"
-            f"**Q1.** What is the main definition or purpose of **{topic}**?\n"
-            f"**Answer:** {topic} is a key concept studied in this subject that explains how its core principles work together.\n\n"
-            f"**Q2.** What are two important components or characteristics of **{topic}**?\n"
-            f"**Answer:** Its fundamental structure/rules and the way it is applied to solve real-world problems.\n\n"
-            f"**Q3.** Why is **{topic}** important for students to learn?\n"
-            f"**Answer:** It builds foundational knowledge needed for advanced topics and practical problem-solving.\n\n"
-            f"**Q4.** Give one common example or use case of **{topic}**.\n"
-            f"**Answer:** A textbook or classroom example demonstrating how {topic} behaves in practice.\n\n"
-            f"**Q5.** What is a common mistake people make when studying **{topic}**?\n"
-            f"**Answer:** Memorizing terms without understanding the underlying cause-and-effect relationship.\n\n"
-            f"*Tip: Add a free Gemini API key in `.env` to generate custom AI quiz questions.*"
+            f"### 🧠 5-Question Study Quiz: {topic} (Demo Mode)\n\n"
+            f"**❓ Q1.** What is the main definition or purpose of **{topic}**?\n"
+            f"**✅ Answer:** {topic} is a core concept that explains how its main principles work together.\n\n"
+            f"**❓ Q2.** What are two important characteristics of **{topic}**?\n"
+            f"**✅ Answer:** Its foundational rules/structure and how it is applied to solve real-world problems.\n\n"
+            f"**❓ Q3.** Why is **{topic}** important for students to learn?\n"
+            f"**✅ Answer:** It builds the base knowledge you need for more advanced topics and exam problem-solving.\n\n"
+            f"**❓ Q4.** Give one common real-world example of **{topic}**.\n"
+            f"**✅ Answer:** Any classroom or everyday example showing how {topic} behaves in practice.\n\n"
+            f"**❓ Q5.** What is a common mistake students make when studying **{topic}**?\n"
+            f"**✅ Answer:** Memorizing definitions word-for-word without understanding the underlying idea.\n\n"
+            f"> 🎯 *Tip: Turn off Demo Mode with a free Gemini API key to generate custom AI quiz questions!*"
         )
 
     return "Demo Mode response is not available for this task."
@@ -125,8 +136,9 @@ def generate_ai_response(prompt: str, task_type: str, user_input: str, demo_mode
 
     client = get_gemini_client(api_key)
     config = types.GenerateContentConfig(
-        max_output_tokens=MAX_OUTPUT_TOKENS.get(task_type, 350),
-        temperature=0.4,
+        system_instruction=TUTOR_SYSTEM_INSTRUCTION,
+        max_output_tokens=MAX_OUTPUT_TOKENS.get(task_type, 850),
+        temperature=0.6,
         thinking_config=types.ThinkingConfig(
             thinking_level=types.ThinkingLevel.MINIMAL
         ),
@@ -230,16 +242,23 @@ def main() -> None:
                 st.warning("Please type a question first.")
             else:
                 prompt = (
-                    "You are a helpful college study tutor. "
-                    "Answer the student's question concisely in simple language "
-                    "(keep it brief: 1 short paragraph or 3-5 bullet points).\n\n"
-                    f"Question: {question.strip()}"
+                    "Answer the student's question in a detailed, beginner-friendly way using this clean Markdown structure:\n"
+                    "### 💡 Simple Explanation\n"
+                    "(Clear, step-by-step explanation in plain English with **bold** key terms.)\n\n"
+                    "### 🌍 Everyday Analogy\n"
+                    "(A simple, relatable real-life analogy that makes the concept easy to remember.)\n\n"
+                    "### ✅ Key Takeaways\n"
+                    "(3 to 4 crisp bullet points with relevant emojis.)\n\n"
+                    "### 🎯 Quick Study Tip\n"
+                    "(One encouraging tip to remember this for exams.)\n\n"
+                    f"Student Question: {question.strip()}"
                 )
-                with st.spinner("Generating answer..."):
+                with st.spinner("Your AI tutor is preparing an explanation..."):
                     answer, status = generate_ai_response(prompt, "ask", question, demo_mode)
                 show_status_message(status)
                 if answer:
-                    st.markdown(answer)
+                    with st.container(border=True):
+                        st.markdown(answer)
 
     # Feature 2: Notes Summarizer
     with tab_summarize:
@@ -255,16 +274,21 @@ def main() -> None:
                 st.warning("Please paste some notes to summarize.")
             else:
                 prompt = (
-                    "You are a helpful study assistant. "
-                    "Summarize the following student notes into a short, clear list of "
-                    "4 to 6 bullet points highlighting only the key ideas.\n\n"
-                    f"Notes:\n{notes.strip()}"
+                    "Summarize the student's notes in a friendly, easy-to-review format using clean Markdown and emojis:\n"
+                    "### 📌 Big Picture\n"
+                    "(1–2 simple sentences explaining the overall topic.)\n\n"
+                    "### 📝 Key Points\n"
+                    "(4 to 6 clear bullet points with emojis and **bold** important terms.)\n\n"
+                    "### 🌍 Easy Way to Remember\n"
+                    "(A short, simple analogy or memory trick based on these notes.)\n\n"
+                    f"Student Notes:\n{notes.strip()}"
                 )
-                with st.spinner("Summarizing notes..."):
+                with st.spinner("Summarizing your notes..."):
                     summary, status = generate_ai_response(prompt, "summarize", notes, demo_mode)
                 show_status_message(status)
                 if summary:
-                    st.markdown(summary)
+                    with st.container(border=True):
+                        st.markdown(summary)
 
     # Feature 3: Quiz Generator
     with tab_quiz:
@@ -279,18 +303,19 @@ def main() -> None:
                 st.warning("Please enter a topic first.")
             else:
                 prompt = (
-                    "You are a helpful college teacher. "
-                    f"Create exactly 5 short, beginner-friendly study questions with brief 1-sentence answers "
-                    f"about: '{topic.strip()}'.\n\n"
-                    "Format each item cleanly like this:\n"
-                    "**Q1.** Question text\n"
-                    "**Answer:** Brief answer\n"
+                    f"Create an engaging 5-question study quiz for beginners on: '{topic.strip()}'.\n\n"
+                    "Use clean Markdown and emojis with this exact format:\n"
+                    f"### 🧠 5-Question Study Quiz: {topic.strip()}\n\n"
+                    "**❓ Q1.** Clear question text\n"
+                    "**✅ Answer:** Easy-to-understand answer with a brief explanation (and a simple analogy if helpful).\n\n"
+                    "Include all 5 questions (**Q1** through **Q5**) and end with a short encouraging study tip."
                 )
                 with st.spinner("Creating your 5-question quiz..."):
                     quiz, status = generate_ai_response(prompt, "quiz", topic, demo_mode)
                 show_status_message(status)
                 if quiz:
-                    st.markdown(quiz)
+                    with st.container(border=True):
+                        st.markdown(quiz)
 
 
 if __name__ == "__main__":
